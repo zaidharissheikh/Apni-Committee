@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCommittee,currentRound,draw,payment,payout,eligible,collected,addMember,assignShares,sharesLocked,catchup,topup} from '../server/domain.js';
 import {adjustmentTotals,paidOut,monthlyPot,memberPaid} from '../shared/ledger.js';
-const make=(extra={})=>createCommittee({name:'Test family',amount:5000,start:'2026-12',bukkiIndex:0,bukkiFirst:true,members:[{name:'Bukki',entries:2},{name:'Member B',entries:1},{name:'Member C',entries:1}],...extra});
+const make=(extra={})=>createCommittee({name:'Test family',amount:5000,start:'2026-12',bukkiIndex:0,bukkiFirst:true,members:[{name:'Booki',entries:2},{name:'Member B',entries:1},{name:'Member C',entries:1}],...extra});
 const historical=(history,extra={})=>make({start:'2020-11',history,...extra});
 test('history imports contiguous months across years and consumes distinct shares',()=>{
  const c=historical([{memberIndex:0,settled:true},{memberIndex:0,settled:true},{memberIndex:1,settled:true}]);
@@ -32,9 +32,9 @@ test('history records explicit settlement and distinguishes unknown payout dates
  }
  for(const settled of [undefined,false,'true',1,null]) assert.throws(()=>historical([{memberIndex:0,settled}]),/settled/);
 });
-test('history rejects exhausted shares and first winner Bukki mismatch',()=>{
+test('history rejects exhausted shares and first winner Booki mismatch',()=>{
  assert.throws(()=>historical([0,0,0].map(memberIndex=>({memberIndex,settled:true}))),/remaining shares/);
- assert.throws(()=>historical([{memberIndex:1,settled:true}]),/Bukki/);
+ assert.throws(()=>historical([{memberIndex:1,settled:true}]),/Booki/);
  assert.equal(historical([{memberIndex:1,settled:true}],{bukkiFirst:false}).rounds[0].historical,true);
 });
 test('history rejects future months but accepts current UTC month',()=>{
@@ -56,7 +56,7 @@ test('history rejects malformed arrays, gaps, invalid indexes and excess rounds'
  for(const memberIndex of [-1,3,0.5,'0',null]) assert.throws(()=>historical([{memberIndex,settled:true}]),/memberIndex/);
  assert.throws(()=>historical(Array.from({length:5},()=>({memberIndex:0,settled:true}))),/at most/);
 });
-test('empty history preserves default Bukki reservation and no collections',()=>{
+test('empty history preserves default Booki reservation and no collections',()=>{
  const c=historical([]);
  assert.equal(c.rounds[0].draw.type,'bukki');
  assert.equal(currentRound(c),c.rounds[0]);
@@ -70,12 +70,12 @@ test('shares set session length, payment amounts and calendar rollover',()=>{con
 test('full session pays every share exactly once; prior winners still contribute',()=>{const c=make();const winners=[];for(let i=0;i<4;i++){const r=currentRound(c);if(!r.winner)draw(c,r.id);winners.push(r.winner);assert.throws(()=>draw(c,r.id),/already/);assert.throws(()=>payout(c,r.id),/Collect/);c.members.forEach(m=>payment(c,r.id,m.id,true));assert.equal(collected(c,r),20000);payout(c,r.id);assert.throws(()=>payment(c,r.id,c.bukkiId,false),/locked/);}assert.equal(new Set(winners).size,4);assert.equal(eligible(c).length,0);assert.equal(currentRound(c),undefined);});
 test('draw audit ends in saved winner and includes every eligible share',()=>{for(let i=0;i<30;i++){const c=make({bukkiFirst:false});const r=draw(c,c.rounds[0].id);assert.equal(new Set(r.draw.order).size,4);assert.equal(r.draw.order.at(-1),r.winner);assert.deepEqual(new Set(r.draw.order),new Set(c.entries.map(e=>e.id)));}});
 test('future collections and out of sequence draws are blocked',()=>{const c=make();assert.throws(()=>payment(c,c.rounds[1].id,c.bukkiId,true),/current/);assert.throws(()=>draw(c,c.rounds[1].id),/Finish/);assert.throws(()=>payment(c,c.rounds[0].id,c.bukkiId,'true'),/true or false/);});
-test('duplicate names, invalid shares, invalid months and missing Bukki rejected',()=>{assert.throws(()=>make({members:[{name:'a',entries:1},{name:'A',entries:1}]}),/unique/);assert.throws(()=>make({amount:1.5}),/whole/);assert.throws(()=>make({start:'2026-13'}),/valid/);assert.throws(()=>make({bukkiIndex:9}),/Bukki/);assert.throws(()=>make({members:[{name:'a',entries:0},{name:'b',entries:1}]}),/1–12/);});
+test('duplicate names, invalid shares, invalid months and missing Booki rejected',()=>{assert.throws(()=>make({members:[{name:'a',entries:1},{name:'A',entries:1}]}),/unique/);assert.throws(()=>make({amount:1.5}),/whole/);assert.throws(()=>make({start:'2026-13'}),/valid/);assert.throws(()=>make({bukkiIndex:9}),/Booki/);assert.throws(()=>make({members:[{name:'a',entries:0},{name:'b',entries:1}]}),/1–12/);});
 test('viewing members never change the pot, rounds or collections; their shares can be assigned before activity',()=>{
  const c=make(), originalWinner=c.rounds[0].winner;
  const m=addMember(c,{name:'New viewer',entries:0});
  assert.equal(c.entries.length,4);assert.equal(c.rounds.length,4);assert.equal(collected(c,c.rounds[0]),0);
- assert.equal(sharesLocked(c),false); // A Bukki-first reservation does not prevent setup.
+ assert.equal(sharesLocked(c),false); // A Booki-first reservation does not prevent setup.
  assert.throws(()=>payment(c,c.rounds[0].id,m.id,true),/viewing access/);
  assignShares(c,m.id,2);
  assert.equal(c.entries.length,6);assert.equal(c.rounds.length,6);assert.equal(c.rounds[0].winner,originalWinner);

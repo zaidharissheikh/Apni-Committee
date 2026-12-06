@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Apni Committee — promo renderer</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700;800;900&display=swap">
+  <style>html,body{margin:0;background:#faf7ef}canvas{display:block;width:1080px;height:1350px}</style>
+</head>
+<body><canvas id="film" width="1080" height="1350"></canvas>
+<script>
+const W=1080,H=1350,DURATION=30;
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+const C={paper:'#faf7ef',teal:'#145f53',ink:'#253c35',muted:'#68766c',mango:'#f5c850',rose:'#bb2457',cream:'#fffef9'};
+const scenes=[
+ {start:0,end:3,key:'overview',label:'MEET APNI COMMITTEE',lines:['Thori bachat.','Bari khushiyan.'],sub:'A familiar way to save. A clearer way to manage.',step:0},
+ {start:3,end:6.5,key:'overview',label:'01 / THE BIG PICTURE',lines:['Your committee.','One clear view.'],sub:'Your members, monthly pot, and progress — together.',step:0},
+ {start:6.5,end:10,key:'members',label:'02 / YOUR PEOPLE',lines:['Every member.','Every share.'],sub:'One entry or more. Everyone has their place.',step:1},
+ {start:10,end:17.5,key:'draw',label:'03 / THE CHIT DRAW',lines:['Fold. Mix.','Reveal.'],sub:'The last chit wins. Every draw is saved.',step:2},
+ {start:17.5,end:20.5,key:'winner',label:'THE LAST CHIT STANDING',lines:['Apni baari.','Apni khushi.'],sub:'One winning entry. A moment for everyone.',step:2},
+ {start:20.5,end:26,key:'ledger',label:'04 / THE MONTHLY LEDGER',lines:['Every payment.','On the record.'],sub:'Track collections. Record the payout.',step:3},
+ {start:26,end:30,key:'end',step:4},
+];
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=x=>1-Math.pow(1-clamp(x),3);
+function round(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}}
+function text(s,x,y,size=24,color=C.ink,weight=600,align='left'){
+ ctx.fillStyle=color;ctx.font=`${weight} ${size}px 'Sofia Sans', 'Segoe UI', sans-serif`;ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.fillText(s,x,y);
+}
+function flower(x,y,size,color,angle=0){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.strokeStyle=color;ctx.lineWidth=size*.058;ctx.lineJoin='round';
+ ctx.beginPath();
+ for(let i=0;i<=240;i++){const a=i/240*Math.PI*2,r=size*(.31+.115*Math.cos(6*a));const px=Math.cos(a)*r,py=Math.sin(a)*r;i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+ ctx.closePath();ctx.stroke();ctx.beginPath();ctx.arc(0,0,size*.11,0,Math.PI*2);ctx.stroke();ctx.restore();
+}
+function spaced(s,x,y,size,color,spacing=2.2){
+ ctx.font=`800 ${size}px 'Sofia Sans',sans-serif`;ctx.fillStyle=color;ctx.textAlign='left';for(const char of s){ctx.fillText(char,x,y);x+=ctx.measureText(char).width+spacing;}
+}
+function ticket(x,y,angle,scale,word,color=C.mango){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);round(-96,-60,192,120,8,C.ink);round(-102,-67,192,120,8,C.cream);round(-96,-61,180,108,5,color);
+ ctx.fillStyle='rgba(255,255,255,.45)';ctx.beginPath();ctx.moveTo(-96,-61);ctx.lineTo(84,-61);ctx.lineTo(-6,2);ctx.closePath();ctx.fill();
+ text(word,-6,15,27,C.teal,800,'center');ctx.restore();
+}
+function header(dark=false){
+ flower(83,74,48,dark?C.mango:C.rose);
+ text('apni committee',123,84,31,dark?C.cream:C.teal,800);
+ round(830,53,186,42,21,dark?'#286f63':'#e6eee6');
+ text('PRODUCT DEMO',923,80,16,dark?C.cream:C.teal,800,'center');
+}
+function footer(scene,t,dark=false){
+ const labels=['OVERVIEW','MEMBERS','THE DRAW','LEDGER'];
+ if(!dark){labels.forEach((label,i)=>{const x=64+i*244;round(x,1230,30,27,7,scene.step===i?C.teal:'#ebe9de');text(String(i+1).padStart(2,'0'),x+15,1249,14,scene.step===i?C.cream:C.muted,800,'center');text(label,x+41,1250,15,scene.step===i?C.teal:C.muted,800);});}
+ text('REAL APP · FICTIONAL DEMO DATA',64,1300,15,dark?'#d2e0d7':C.muted,600);
+ text('APNI COMMITTEE',1016,1300,15,dark?'#d2e0d7':C.muted,700,'right');
+ ctx.fillStyle=dark?'#286f63':'#e7e7d9';ctx.fillRect(64,1320,952,4);ctx.fillStyle=dark?C.mango:C.teal;ctx.fillRect(64,1320,952*clamp(t/DURATION),4);
+}
+const images={};let manifest;
+function getFrame(key,fraction){
+ const section=manifest.sections[key];const target=clamp(fraction)*section.duration;
+ let index=section.frames.length-1;while(index>0&&section.frames[index].t>target)index--;
+ return images[section.frames[index].file];
+}
+function appCard(scene,local){
+ const x=42,y=440,w=996,h=756,bar=39;
+ const arrive=ease(local/.35);const offset=(1-arrive)*24;
+ ctx.save();ctx.translate(0,offset);
+ round(x+6,y+9,w,h,23,C.ink);
+ round(x,y,w,h,23,C.cream);
+ ctx.save();round(x+2,y+2,w-4,h-4,21);ctx.clip();
+ let fraction=clamp(local/(scene.end-scene.start));
+ if(scene.start===0)fraction=.08;
+ const im=getFrame(scene.key,fraction);
+ const zoom=scene.key==='winner'?1.055:1.01+fraction*.015;
+ const imageHeight=h-bar, imageWidth=w;
+ ctx.fillStyle=C.paper;ctx.fillRect(x,y+bar,w,imageHeight);
+ const drawWidth=imageWidth*zoom,drawHeight=imageHeight*zoom;
+ ctx.drawImage(im,x-(drawWidth-w)/2,y+bar-(drawHeight-imageHeight)/2,drawWidth,drawHeight);
+ ctx.fillStyle='#fffef9';ctx.fillRect(x,y,w,bar);
+ for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(x+21+i*17,y+20,4.2,0,7);ctx.fillStyle=['#bb2457','#f5c850','#145f53'][i];ctx.fill();}
+ text('apni committee',x+w/2,y+26,15,C.muted,700,'center');
+ if(scene.key==='draw')text('DRAW SPED UP',x+w-20,y+26,12,C.muted,700,'right');
+ ctx.restore();ctx.strokeStyle='#dfdfd1';ctx.lineWidth=2;round(x,y,w,h,23);ctx.stroke();ctx.restore();
+}
+function paint(t,poster=false){
+ const scene=poster?scenes[0]:scenes.find(s=>t>=s.start&&t<s.end)||scenes.at(-1);
+ const local=poster?1.5:t-scene.start;
+ const dark=scene.key==='end';ctx.fillStyle=dark?C.teal:C.paper;ctx.fillRect(0,0,W,H);
+ header(dark);
+ if(dark){
+   const p=ease(local/.5);ctx.save();ctx.globalAlpha=p;ctx.translate(0,(1-p)*28);
+   flower(540,315,180,C.mango,.08*Math.sin(local*.9));
+   text('Apni committee.',540,550,91,C.cream,900,'center');
+   text('Apna bharosa.',540,654,91,C.mango,900,'center');
+   text('Made for the way we save together.',540,735,30,'#e1e9dc',500,'center');
+   ticket(330,959,-.13,1.02,'SAVE');ticket(544,990,.08,1.02,'DRAW','#f5e0dd');ticket(758,955,-.08,1.02,'RECORD');
+   text('Members. Chits. Collections. Payout history.',540,1141,24,'#e1e9dc',600,'center');
+   ctx.restore();footer(scene,t,true);return;
+ }
+ // Quiet paper texture, kept out of the app footage.
+ ctx.fillStyle='#e8e5d7';for(let i=0;i<30;i++){ctx.beginPath();ctx.arc(975+(i%4)*20,157+Math.floor(i/4)*21,1.1,0,7);ctx.fill();}
+ const p=ease(local/.32);ctx.save();ctx.globalAlpha=p;ctx.translate(0,(1-p)*20);
+ spaced(scene.label,64,164,18,C.teal);
+ text(scene.lines[0],60,260,87,C.ink,900);
+ text(scene.lines[1],60,351,87,C.teal,900);
+ text(scene.sub,64,400,26,C.muted,500);
+ ctx.restore();appCard(scene,local);footer(scene,t);
+ // A short mango wipe marks each cut without obscuring the workflow.
+ if(local<.18&&t>0&&!poster){const a=1-local/.18;ctx.fillStyle=C.mango;ctx.fillRect(W*(1-a),0,W*a,7);}
+}
+async function music(){
+ const rate=48000,ac=new OfflineAudioContext(2,rate*DURATION,rate);
+ const master=ac.createGain();master.gain.setValueAtTime(.0001,0);master.gain.linearRampToValueAtTime(.68,.35);master.gain.setValueAtTime(.68,28.2);master.gain.linearRampToValueAtTime(.0001,29.95);master.connect(ac.destination);
+ const compressor=ac.createDynamicsCompressor();compressor.threshold.value=-13;compressor.ratio.value=3;compressor.connect(master);
+ const noise=ac.createBuffer(1,rate*.3,rate),data=noise.getChannelData(0);let seed=1729;
+ for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=(seed/4294967296)*2-1;}
+ function tone(at,freq,dur,gain,type='sine',pan=0){const o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner();o.type=type;o.frequency.value=freq;p.pan.value=pan;g.gain.setValueAtTime(.00001,at);g.gain.exponentialRampToValueAtTime(gain,at+.008);g.gain.exponentialRampToValueAtTime(.00001,at+dur);o.connect(g);g.connect(p);p.connect(compressor);o.start(at);o.stop(at+dur+.01);}
+ function hiss(at,dur,gain,cut){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;f.type='highpass';f.frequency.value=cut;g.gain.setValueAtTime(gain,at);g.gain.exponentialRampToValueAtTime(.00001,at+dur);s.connect(f);f.connect(g);g.connect(compressor);s.start(at);s.stop(at+dur);}
+ function kick(at){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(130,at);o.frequency.exponentialRampToValueAtTime(43,at+.16);g.gain.setValueAtTime(.38,at);g.gain.exponentialRampToValueAtTime(.00001,at+.26);o.connect(g);g.connect(compressor);o.start(at);o.stop(at+.27);}
+ const beat=60/112,roots=[98,73.416,82.407,65.406],chords=[[392,493.883,587.33],[293.665,369.994,440],[329.628,392,493.883],[261.626,329.628,392]];
+ for(let b=0;b*beat<29.4;b++){
+   const at=b*beat+.08,bar=Math.floor(b/4),j=bar%4;
+   if(b%2===0)kick(at);if(b%4===1||b%4===3){hiss(at,.12,.095,1800);tone(at,185,.08,.025,'triangle');}
+   hiss(at,.035,.035,b%2?6500:8200);if(at+beat/2<29.5)hiss(at+beat/2,.025,.021,8500);
+   tone(at,roots[j]*(b%4===2?2:1),.32,.105,'sine');
+   const notes=chords[j];tone(at,notes[[0,1,2,1][b%4]]*2,.24,.058,'sine',b%2?.3:-.3);
+   if(b%4===0)notes.forEach((f,i)=>tone(at,f,1.7,.022,'triangle',(i-1)*.45));
+ }
+ // A soft bell resolves the end card.
+ [392,493.883,587.33,783.99].forEach((f,i)=>tone(27.7+i*.075,f,1.6,.038,'sine',(i-1.5)*.22));
+ return ac.startRendering();
+}
+window.renderDemo=async function(){
+ await document.fonts.ready;
+ manifest=await(await fetch('/demo-assets/source/capture.json')).json();
+ for(const [key,section] of Object.entries(manifest.sections)){
+   for(const frame of section.frames){const blob=await(await fetch('/demo-assets/source/'+frame.file)).blob();images[frame.file]=await createImageBitmap(blob,{resizeWidth:1080,resizeHeight:820,resizeQuality:'high'});}
+   console.log(`Loaded ${key}: ${section.frames.length} frames`);
+ }
+ paint(1.5,true);await window.savePoster(canvas.toDataURL('image/jpeg',.96).split(',')[1]);
+ const buffer=await music(),audio=new AudioContext({sampleRate:48000}),dest=audio.createMediaStreamDestination(),src=audio.createBufferSource();src.buffer=buffer;src.connect(dest);await audio.resume();
+ paint(0);
+ const stream=canvas.captureStream(30);dest.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+ const mime=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42001E,mp4a.40.2','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+ if(!mime)throw Error('H.264/AAC MP4 recording is unavailable in this Chrome runtime.');
+ const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000,audioBitsPerSecond:192000});
+ let queue=Promise.resolve(),chunks=0;
+ recorder.ondataavailable=e=>{if(!e.data.size)return;queue=queue.then(async()=>{const bytes=new Uint8Array(await e.data.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));await window.saveVideoChunk(btoa(binary));chunks++;});};
+ const done=new Promise((ok,bad)=>{recorder.onstop=async()=>{try{await queue;ok();}catch(e){bad(e);}};recorder.onerror=bad;});
+ recorder.start(1000);const begin=performance.now();src.start();let count=0,lastReport=-1,maxGap=0,previous=begin;
+ await new Promise(resolve=>{function frame(now){const t=(now-begin)/1000;maxGap=Math.max(maxGap,now-previous);previous=now;paint(Math.min(t,29.999));count++;if(Math.floor(t/5)!==lastReport){lastReport=Math.floor(t/5);console.log(`Encoding ${Math.min(30,Math.round(t))}/30s`);}if(t>=DURATION){recorder.stop();resolve();}else requestAnimationFrame(frame);}requestAnimationFrame(frame);});
+ await done;src.stop();await audio.close();stream.getTracks().forEach(t=>t.stop());Object.values(images).forEach(im=>im.close());
+ return {duration:DURATION,width:W,height:H,frameRate:30,mime,chunks,renderedFrames:count,maxRenderGapMs:Math.round(maxGap),audio:'Original synthesized instrumental; no samples or voiceover',footage:'Actual app, fictional demo database; chit ceremony sped up'};
+};
+</script></body></html>

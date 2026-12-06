@@ -1,30 +1,24 @@
 # Apni Committee
 
-A React app for running a traditional committee with individual shares, saved random chit draws, monthly collections, and payout history.
+*Thori bachat. Bari khushiyan.*
 
-## Run locally
+A committee is a way for people to save together. Everyone contributes an agreed amount each month, and everyone gets a turn receiving the pot. Apni Committee gives the group one shared record of whose turn it was, who has paid, and what is still due.
 
-Requires Node.js 24. Local storage uses the built-in `node:sqlite` module. For Vercel deployment with Neon Postgres, follow [DEPLOYMENT.md](DEPLOYMENT.md).
+If you?re the **Booki**, you can put away the paper register, invite your members, and record each collection and payout. If you?re a **member**, you can open the ledger yourself when you want to check a contribution or see who received last month?s pot. Money changes hands outside the app. The ledger keeps the group?s account of it.
 
-```sh
-npm install
-npm run dev
-```
+## Getting started with your group
 
-Open http://127.0.0.1:5173. The API runs on port 3001. Create an account with your email and a four-digit passcode, then start a committee or explicitly load your own fictional demo.
+- **Starting a committee?** Create an account, choose the monthly amount per share, and enter each person?s shares. Someone with two shares contributes twice each month and gets two turns over the session.
+- **Already saving together?** Start with the original month and enter the winners for the months you?ve fully settled. Your next draw picks up where your group left off.
+- **Received an invitation?** Open the Booki?s link and sign in or create an account. Your committee and its monthly ledger will appear.
+- **Want to try it first?** Create a fictional demo from your account to walk through a draw before entering your group?s records.
 
-```sh
-npm test
-npm run build
-npm start
-```
-
-The production app runs at http://127.0.0.1:3001 after building.
+The same committee is accessible on the web and from the [mobile app](mobile/README.md).
 
 ## Committee rules
 
 - Each share creates one monthly contribution, one chit, and one eventual payout. Session duration equals total shares, including multiple shares owned by one member.
-- The organizer selects the Bukki and optionally gives the first payout to one of the Bukki's shares.
+- The organizer selects the Booki and optionally gives the first payout to one of the Booki's shares.
 - Draws use Node's cryptographic random generator and Fisher–Yates shuffle. The final entry wins. The full order is saved before animation and cannot be rerolled.
 - The draw room starts with folded, anonymous chits. Shuffle mixes them, then each press opens exactly one chit. Nothing advances automatically; the last chit has its own reveal. Reduced-motion settings remove movement while preserving manual pacing. Reveal progress is saved in this browser so refreshing resumes the same saved draw.
 - Winners keep contributing for the rest of the session. A winning share is removed from future pools; other shares belonging to that member remain eligible.
@@ -34,26 +28,18 @@ The production app runs at http://127.0.0.1:3001 after building.
 
 ## Bring an existing committee online
 
-During creation, set the original starting month and enable **This committee has already started**. Enter the number of completed months and select each month's winner, in order. A member can appear again only while they have unused shares. If the Bukki-first option is enabled, the first imported winner is the selected Bukki.
+During creation, set the original starting month and enable **This committee has already started**. Enter the number of completed months and select each month's winner, in order. A member can appear again only while they have unused shares. If the Booki-first option is enabled, the first imported winner is the selected Booki.
 
 Confirm that all imported months were fully collected and paid out. These months are marked as imported, settled, and locked; the app continues at the first remaining month. Optional actual payout dates are validated. When a date is unknown, the history says **Imported settled month** rather than presenting the import date as the actual payout date. Future months cannot be imported.
-
-## Browser verification
-
-```sh
-node tests/browser-flow.mjs
-```
-
-Build first. This test requires Google Chrome at its usual Windows path, or `CHROME_PATH` pointing to your Chromium executable. It starts an in-process HTTP server with a temporary SQLite database, creates a test account, tests setup and the paced ceremony through the browser, and removes only its temporary database. It does not modify your committee records.
 
 ## Accounts, invitations and permissions
 
 - Sign up or sign in with an email and a four-digit passcode. Leading zeroes are supported. Accounts are unique by normalized email; passcodes use salted scrypt hashes.
 - Sessions last 30 days and use HttpOnly, SameSite=Lax cookies. Session tokens and invite tokens are stored as hashes. Sign out removes the server-side session.
 - Login and registration share persistent account and IP attempt limits (5 per account and 30 per IP in 15 minutes). Successful authentication clears the account bucket. Limits survive restarts.
-- The creator account has Bukki controls. The Bukki selection in setup identifies the member/share eligible for the first payout; it does not transfer account administration.
+- The creator account has Booki controls. The Booki selection in setup identifies the member/share eligible for the first payout; it does not transfer account administration.
 - The API returns only committees the signed-in account created or joined. Draws, collections, payouts, manual member additions, share assignments, invitations, exports in the UI, and deletion belong to the creator. Members see the overview, members, ledger and payout history. API writes check permissions independently of the UI.
-- **Invite members → Someone new** lets the Bukki choose 1–12 entries. Opening the link assigns those entries automatically, adds the same number of chits and months, and updates the committee end month and pot. Existing signed-in users join automatically; otherwise the link survives sign-in or signup. Each new-person link is single-use. Reopening it from the same account never duplicates membership or charges. Creating another new-person link keeps previously sent links valid.
+- **Invite members → Someone new** lets the Booki choose 1–12 entries. Opening the link assigns those entries automatically, adds the same number of chits and months, and updates the committee end month and pot. Existing signed-in users join automatically; otherwise the link survives sign-in or signup. Each new-person link is single-use. Reopening it from the same account never duplicates membership or charges. Creating another new-person link keeps previously sent links valid.
 - Alternatively, select a manually added member in the invitation dialog. Their link connects one account to the existing member and shares, preserving the ledger. These links are bearer invitations: send them directly to the intended person. They are not email-address verified.
 - Links expire after seven days. Creating another link for the same existing member replaces that member’s previous link. **Revoke all invite links** stops new joins without removing existing members.
 - Use **Members → Add member** for manual additions or assign 1–12 entries to a zero-entry member at any time, including after draws and payouts. Each new entry adds one month, up to 120 total entries. Existing saved winners, draw orders, original payment records and payout dates are preserved.
@@ -63,6 +49,25 @@ Build first. This test requires Google Chrome at its usual Windows path, or `CHR
 - Controls, tabs, dialogs, dropdowns and feedback have small animations. Dropdowns support arrows, Home/End, typing, Enter, Escape, and click-away. Reduced-motion preferences disable movement throughout the app.
 
 Email is currently an account identifier, not a verified mailbox. Email delivery, verification and forgotten-passcode recovery are not connected. This is a convenience login with baseline protection; a four-digit passcode has limited entropy. Authentication implementation references: [OWASP authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+## Running a local copy
+
+Install Node.js 24, then run these commands from the project directory.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173. The development command starts both the web interface and the API. For a production-style local run, stop the development process, run `npm run build`, then `npm start` and open http://127.0.0.1:3001. Run `npm test` for the automated checks. For hosting, follow the [deployment guide](DEPLOYMENT.md).
+
+## Browser verification
+
+```sh
+node tests/browser-flow.mjs
+```
+
+Build first. This test requires Google Chrome at its usual Windows path, or `CHROME_PATH` pointing to your Chromium executable. It starts an in-process HTTP server with a temporary SQLite database, creates a test account, tests setup and the paced ceremony through the browser, and removes only its temporary database. It does not modify your committee records.
 
 ## Storage and existing records
 
@@ -100,8 +105,6 @@ Local development binds to 127.0.0.1. To make invitation links usable on other d
 | COMMITTEE_DATA_DIR | Absolute directory on persistent storage. |
 
 Build with npm run build and launch with npm start. The app creates invitation links using the origin open in the browser. A localhost link only works on that computer. HTTPS termination may be handled by your host's reverse proxy. This change does not publish or configure a hosting service.
-
-The Bukki collects and transfers funds outside the app; it records payments without moving money. Demo committees are created only on request and belong to the requesting account.
 
 ## Verification in restricted environments
 

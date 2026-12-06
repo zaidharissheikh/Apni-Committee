@@ -16,11 +16,12 @@
     "deploy:check": "node scripts/check-deployment.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "1.2.1",
+    "@vercel/analytics": "^2.0.1",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "@neondatabase/serverless": "1.2.1"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

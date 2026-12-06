@@ -7,14 +7,14 @@ export function createCommittee(input) {
   if(!name || name.length>80) throw Error('Give your committee a name of 1–80 characters.');
   if(!Number.isSafeInteger(amount)||amount<1||amount>10000000) throw Error('Monthly contribution must be a whole amount between Rs 1 and Rs 10,000,000.');
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.start||'') || Number(input.start.slice(0,4))<2000 || Number(input.start.slice(0,4))>2100) throw Error('Choose a valid starting month between 2000 and 2100.');
-  if(!Array.isArray(input.members)||input.members.length<2||input.members.length>100) throw Error('Add between 2 and 100 members, including the Bukki.');
+  if(!Array.isArray(input.members)||input.members.length<2||input.members.length>100) throw Error('Add between 2 and 100 members, including the Booki.');
   const members=input.members.map(m=>({id:uid(),name:String(m.name||'').trim(),entries:Number(m.entries)}));
   if(members.some(m=>!m.name||m.name.length>60||!Number.isInteger(m.entries)||m.entries<1||m.entries>12)) throw Error('Each member needs a name and 1–12 entries.');
   if(new Set(members.map(m=>m.name.toLowerCase())).size!==members.length) throw Error('Use unique member names so collections stay clear.');
   const total=members.reduce((a,m)=>a+m.entries,0);
   if(total>120) throw Error('A session can have at most 120 entries.');
   const bukki=members[Number(input.bukkiIndex)];
-  if(!bukki) throw Error('Choose the Bukki from the members.');
+  if(!bukki) throw Error('Choose the Booki from the members.');
   const entries=members.flatMap(m=>Array.from({length:m.entries},(_,i)=>({id:uid(),memberId:m.id,name:m.name,share:i+1})));
   const [year,month]=input.start.split('-').map(Number);
   const rounds=entries.map((_,i)=>({id:uid(),month:new Date(Date.UTC(year,month-1+i,1)).toISOString().slice(0,7),payments:{},winner:null,paidAt:null,draw:null}));
@@ -27,7 +27,7 @@ export function createCommittee(input) {
       if(!h||typeof h!=='object'||Array.isArray(h)||!Number.isInteger(h.memberIndex)||h.memberIndex<0||h.memberIndex>=members.length) throw Error('Each historical round needs a valid memberIndex.');
       if(h.settled!==true) throw Error('Each historical round must explicitly confirm settled: true (all contributions collected and paid).');
       if(r.month>now.slice(0,7)) throw Error('Historical rounds cannot be in a future month.');
-      if(i===0&&input.bukkiFirst&&members[h.memberIndex].id!==bukki.id) throw Error('The first historical winner must be the Bukki.');
+      if(i===0&&input.bukkiFirst&&members[h.memberIndex].id!==bukki.id) throw Error('The first historical winner must be the Booki.');
       const winner=entries.find(e=>e.memberId===members[h.memberIndex].id&&!used.has(e.id));
       if(!winner) throw Error('Historical winner has no remaining shares.');
       const known=h.paidAt!==undefined;

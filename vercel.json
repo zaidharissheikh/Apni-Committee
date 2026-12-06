@@ -8,6 +8,6 @@
   },
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index" },
-    { "source": "/((?!api(?:/|$)|assets(?:/|$)).*)", "destination": "/index.html" }
+    { "source": "/((?!api(?:/|$)|assets(?:/|$)|_vercel(?:/|$)|favicon\\.ico$|folded-chit\\.png$|apple-touch-icon\\.png$).*)", "destination": "/index.html" }
   ]
 }

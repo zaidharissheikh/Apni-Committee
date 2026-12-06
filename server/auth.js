@@ -38,6 +38,7 @@ export function installAuth(app, store, { secureCookies = false } = {}) {
       await db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest(raw), user.id, expires);
     });
     res.cookie(cookieName, raw, { ...cookieOptions, maxAge: expires - Date.now() });
+    return { token: raw, expiresAt: expires };
   }
   async function throttle(req, email) {
     const now = Date.now();
@@ -54,7 +55,7 @@ export function installAuth(app, store, { secureCookies = false } = {}) {
     });
   }
   app.use('/api', async (req, res, next) => {
-    const raw = readCookie(req);
+    const raw = readCookie(req) || readBearer(req);
     req.user = raw ? await db.prepare('SELECT users.* FROM sessions JOIN users ON users.id=sessions.user_id WHERE token_hash=? AND expires_at>?').get(digest(raw), Date.now()) : null;
     next();
   });
@@ -72,11 +73,15 @@ export function installAuth(app, store, { secureCookies = false } = {}) {
       throw fail('Email or passcode is incorrect.', 401);
     }
     await db.prepare('DELETE FROM attempts WHERE key=?').run(`email:${digest(email)}`);
-    await session(req, res, user);
-    res.status(action === 'register' ? 201 : 200).json({ user: publicUser(user) });
+    const issued = await session(req, res, user);
+    const mobile = req.get('x-apni-client') === 'mobile';
+    res.status(action === 'register' ? 201 : 200).json({
+      user: publicUser(user),
+      ...(mobile ? { mobileSession: issued } : {})
+    });
   });
   app.post('/api/auth/logout', async (req, res) => {
-    const raw = readCookie(req);
+    const raw = readCookie(req) || readBearer(req);
     if (raw) await db.prepare('DELETE FROM sessions WHERE token_hash=?').run(digest(raw));
     res.clearCookie(cookieName, cookieOptions).json({ ok: true });
   });
@@ -84,4 +89,10 @@ export function installAuth(app, store, { secureCookies = false } = {}) {
 }
 function readCookie(req) {
   return req.headers.cookie?.split(';').map(v => v.trim()).find(v => v.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
+}
+
+function readBearer(req) {
+  const value = req.get('authorization');
+  const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(value || '');
+  return match?.[1];
 }

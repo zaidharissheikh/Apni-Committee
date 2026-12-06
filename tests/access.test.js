@@ -35,11 +35,24 @@ async function fixture(t, options, legacySource) {
   }
   return { store, dir, client };
 }
-const committeeInput = { name: 'Private family', amount: 1000, start: '2026-11', bukkiIndex: 0, bukkiFirst: false, members: [{ name: 'Bukki', entries: 1 }, { name: 'Existing member', entries: 1 }] };
+const committeeInput = { name: 'Private family', amount: 1000, start: '2026-11', bukkiIndex: 0, bukkiFirst: false, members: [{ name: 'Booki', entries: 1 }, { name: 'Existing member', entries: 1 }] };
 async function register(client, email, passcode = '0123') {
   const response = await client.request('auth/register', { email, passcode });
   assert.equal(response.status, 201, JSON.stringify(response.data)); return response;
 }
+test('mobile clients receive a revocable bearer session without changing browser responses', async t => {
+  const { client } = await fixture(t), mobile = client(), bearer = client(), browser = client();
+  const registration = await mobile.request('auth/register', { email: 'mobile@example.com', passcode: '0123' }, 'POST', { 'X-Apni-Client': 'mobile' });
+  assert.equal(registration.status, 201);
+  assert.match(registration.data.mobileSession.token, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(registration.data.mobileSession.expiresAt > Date.now());
+  const authorization = { Authorization: `Bearer ${registration.data.mobileSession.token}` };
+  assert.deepEqual((await bearer.request('committees', undefined, 'GET', authorization)).data, []);
+  assert.equal((await bearer.request('auth/logout', {}, 'POST', authorization)).status, 200);
+  assert.equal((await bearer.request('committees', undefined, 'GET', authorization)).status, 401);
+  const webRegistration = await register(browser, 'browser@example.com');
+  assert.equal('mobileSession' in webRegistration.data, false);
+});
 test('accounts isolate committees; invite joins are idempotent; every admin route rejects members', async t => {
   const { client, store } = await fixture(t), owner = client(), member = client(), outsider = client();
   assert.equal((await outsider.request('committees')).status, 401);
@@ -224,7 +237,7 @@ test('a new-person link is claimed once even under simultaneous joins', async t 
   const after=(await owner.request(`committees/${c.id}`)).data;
   assert.equal(after.members.length,3);assert.equal(after.entries.length,4);assert.equal(after.rounds.length,4);
 });
-test('the Bukki can assign entries to previously joined zero-entry members after payouts', async t => {
+test('the Booki can assign entries to previously joined zero-entry members after payouts', async t => {
   const {client}=await fixture(t),owner=client();await register(owner,'owner@example.com');
   let {data:c}=await owner.request('committees',{...committeeInput,start:'2020-11',history:[{memberIndex:0,settled:true}]});
   c=(await owner.request(`committees/${c.id}/members`,{name:'Existing viewer',entries:0})).data;

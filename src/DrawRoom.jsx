@@ -77,7 +77,7 @@ export default function DrawRoom({ committee, round, busy, blocked, onDraw, onLe
     <div className="draw-heading">
       <span lang="ur" className="urdu">بسم اللہ، پرچی نکالیں</span>
       <h2>{winnerVisible ? 'Aaj ki khushkhabri!' : 'Aaram se. Ek parchi, ek pal.'}</h2>
-      <p>{month(round.month)} / {fixedWinner ? round.draw?.type === 'historical' ? 'A winner recorded from your existing committee.' : 'The first committee belongs to the Bukki.' : 'Fold. Mix. Open. Let every name have its moment.'}</p>
+      <p>{month(round.month)} / {fixedWinner ? round.draw?.type === 'historical' ? 'A winner recorded from your existing committee.' : 'The first committee belongs to the Booki.' : 'Fold. Mix. Open. Let every name have its moment.'}</p>
     </div>
 
     {winnerVisible ? <div className="winner-banner">

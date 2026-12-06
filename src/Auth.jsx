@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Flower2, ArrowRight, LockKeyhole, Mail, Eye, EyeOff, Users, Ticket, RefreshCw } from 'lucide-react';
+import { ArrowRight, LockKeyhole, Mail, Eye, EyeOff, Users, Ticket, RefreshCw } from 'lucide-react';
 import { api } from './api.js';
 
+export function BrandMark({ size }) {
+  return <img className="brand-mark" src="/folded-chit.png" width={size} height={size} alt="" />;
+}
+
 export function Brand() {
-  return <a href="/" className="brand"><Flower2 size={32}/><span>apni<span className="brand-bottom">committee</span></span></a>;
+  return <a href="/" className="brand"><BrandMark size={32}/><span>apni<span className="brand-bottom">committee</span></span></a>;
 }
 export default function AuthGate({ children }) {
   const [user, setUser] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
@@ -21,7 +25,7 @@ export default function AuthGate({ children }) {
     window.addEventListener('focus', focus);
     return () => { window.removeEventListener('session-expired', expired); window.removeEventListener('focus', focus); };
   }, []);
-  if (loading) return <div className="auth-loading" role="status"><Flower2 size={40}/><p>Opening your committee book…</p></div>;
+  if (loading) return <div className="auth-loading" role="status"><BrandMark size={40}/><p>Opening your committee book…</p></div>;
   if (!user) return <SignIn onAuthenticated={setUser} connectionError={error} onRetry={check}/>;
   return children(user, () => setUser(null));
 }
@@ -46,12 +50,12 @@ function SignIn({ onAuthenticated, connectionError, onRetry }) {
     <header className="topbar"><div className="top-inner"><Brand/><span className="auth-tagline">Thori bachat. Bari khushiyan.</span></div></header>
     <main className="auth-layout">
       <section className="auth-story">
-        <span className="auth-eyebrow"><Flower2 size={17}/> YOUR PEOPLE. YOUR COMMITTEE.</span>
+        <span className="auth-eyebrow">YOUR PEOPLE. YOUR COMMITTEE.</span>
         <span lang="ur" className="urdu">اپنی کمیٹی، اپنا بھروسا</span>
         <h1>A little every month.<br/>A big moment,<br/><em>together.</em></h1>
         <p>Your own committee book, a clear record of every rupee, and a little joy when your parchi opens.</p>
         <div className="auth-chits" aria-hidden="true"><span><Ticket size={26}/><b>Apni baari.</b><small>One share. One happy moment.</small></span><span lang="ur">بسم اللہ</span></div>
-        <div className="auth-promises"><span><LockKeyhole size={18}/> Private to your circle</span><span><Users size={18}/> Led by your Bukki</span></div>
+        <div className="auth-promises"><span><LockKeyhole size={18}/> Private to your circle</span><span><Users size={18}/> Led by your Booki</span></div>
       </section>
       <section className="auth-card" aria-labelledby="auth-title">
         {joining && <div className="invite-notice"><Users size={19}/><span>You have a committee invitation.<small>Sign in or create an account to join automatically.</small></span></div>}

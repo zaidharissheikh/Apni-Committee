@@ -61,7 +61,7 @@ try {
   await click('Create committee');
   await page.type('[name="name"]', 'Existing family QA');
   await set('input[type="month"]', '2020-11');
-  await page.type('[aria-label="Member 1 name"]', 'QA Bukki');
+  await page.type('[aria-label="Member 1 name"]', 'QA Booki');
   await set('[aria-label="Member 1 entries"]', '2');
   await page.type('[aria-label="Member 2 name"]', 'QA Member');
   await set('[aria-label="Member 2 entries"]', '2');
@@ -84,12 +84,12 @@ try {
 
   await click('Draw room');
   assert.equal(await page.$$eval('.folded-chit', es => es.length), 2);
-  assert.equal(await page.$eval('.ceremony', e => /QA Bukki|QA Member/.test(e.textContent)), false);
+  assert.equal(await page.$eval('.ceremony', e => /QA Booki|QA Member/.test(e.textContent)), false);
   let drawRequests = 0;
   page.on('request', req => { if (req.url().endsWith('/draw') && req.method() === 'POST') drawRequests++; });
   await click('Shuffle & draw');
   await page.waitForSelector('.is-shuffling');
-  assert.equal(await page.$eval('.ceremony', e => /QA Bukki|QA Member/.test(e.textContent)), false);
+  assert.equal(await page.$eval('.ceremony', e => /QA Booki|QA Member/.test(e.textContent)), false);
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.includes('Pick & open the first chit')));
   await new Promise(resolve => setTimeout(resolve, 1300));
   assert.equal(await page.$('.opened-chit'), null, 'Chits must not open automatically.');
@@ -167,7 +167,7 @@ try {
   await page.waitForSelector('.welcome');
   // A separate browser context follows an entry allocation through signup and keeps member permissions.
   await page.setViewport({width:1280,height:900});
-  const privateInput={name:'Invite QA',amount:1000,start:'2026-11',bukkiIndex:0,bukkiFirst:false,members:[{name:'Bukki',entries:1},{name:'Manual member',entries:1}]};
+  const privateInput={name:'Invite QA',amount:1000,start:'2026-11',bukkiIndex:0,bukkiFirst:false,members:[{name:'Booki',entries:1},{name:'Manual member',entries:1}]};
   const privateCommittee=await (await request(url+'/api/committees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(privateInput)})).json();
   await page.reload({waitUntil:'networkidle0'});
   await page.waitForSelector('.committee-select');
@@ -178,6 +178,14 @@ try {
   await page.waitForSelector('#invite-link');
   const inviteLink=await page.$eval('#invite-link',e=>e.value);
   assert.ok(inviteLink.includes('#join='));
+  for (const width of [320, 375, 390]) {
+    await page.setViewport({width, height:667});
+    assert.ok(await page.$eval('.invite-dialog', dialog => {
+      const rect = dialog.getBoundingClientRect();
+      return rect.left >= 12 && rect.right <= innerWidth - 12 && dialog.scrollWidth <= dialog.clientWidth;
+    }), `Invite dialog must fit at ${width}px with a generated link.`);
+  }
+  await page.setViewport({width:1280,height:900});
   await page.click('[aria-label="Close invite"]');
   await page.waitForFunction(()=>!document.querySelector('.invite-dialog'));
   const memberContext=await browser.createBrowserContext();
@@ -195,7 +203,7 @@ try {
   assert.match(await memberPage.$eval('.role-badge',e=>e.textContent),/Member/);
   assert.equal(await memberPage.$('.delete-committee'),null);
   assert.equal(await memberPage.$('.invite-button'),null);
-  assert.equal(await memberPage.$eval('.tabs button',es=>es.some(e=>e.textContent.includes('Draw room'))),false);
+  assert.equal(await memberPage.$$eval('.tabs button',es=>es.some(e=>e.textContent.includes('Draw room'))),false);
   assert.equal(await memberPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await memberPage.evaluate(()=>[...document.querySelectorAll('.tabs button')].find(b=>b.textContent.includes('Monthly ledger')).click());
   await memberPage.waitForSelector('.ledger-table');
@@ -230,7 +238,8 @@ try {
   await click('Add member');await set('[aria-label="New member name"]','Later payer');await set('[aria-label="New member shares"]','2');
   await page.evaluate(()=>document.querySelector('.add-member-form').requestSubmit());
   await page.waitForSelector('.catchup-notice');await click('View catch-up ledger');await page.waitForSelector('.catchup-card');
-  assert.equal(await page.$eval('.catchup-card',es=>es.length),1);
+  await page.setViewport({width:375,height:844});
+  assert.equal(await page.$$eval('.catchup-card',es=>es.length),1);
   assert.equal(await page.$eval('.catchup-card .primary',e=>e.disabled),true);
   await click('Mark catch-up collected');
   await page.waitForFunction(()=>!document.querySelector('.catchup-card .primary').disabled);

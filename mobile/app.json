@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Apni Committee",
+    "slug": "apni-committee",
+    "version": "1.0.0",
+    "icon": "./assets/folded-chit.png",
+    "orientation": "portrait",
+    "scheme": "apnicommittee",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#faf7ef",
+    "ios": {
+      "bundleIdentifier": "com.apnicommittee.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.apnicommittee.app"
+    },
+    "plugins": ["expo-secure-store"]
+  }
+}

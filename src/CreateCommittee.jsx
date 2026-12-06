@@ -60,15 +60,15 @@ export default function CreateCommittee({ onClose, onCreate }) {
       <label>Committee name<input name="name" required maxLength={80} placeholder="e.g. Ghar walon ki committee"/></label>
       <div className="form-grid"><label>Monthly amount per entry (Rs)<input type="number" required min="1" max="10000000" step="1" value={amount} onChange={e => setAmount(e.target.value)}/></label><label>Original starting month<input type="month" required min="2000-01" max="2100-12" value={start} onChange={e => { setStart(e.target.value); setConfirmed(false); }}/></label></div>
       <div className="section-heading"><h3>Our members</h3><span>{total} entries = {total} months</span></div>
-      <div className="member-form-labels"><span>Member name</span><span>Entries</span><span>Bukki</span></div>
+      <div className="member-form-labels"><span>Member name</span><span>Entries</span><span>Booki</span></div>
       {members.map((m, i) => <div className="member-form-row" key={i}>
-        <input aria-label={`Member ${i + 1} name`} value={m.name} required maxLength={60} placeholder={i === 0 ? 'Your name (Bukki)' : 'Member name'} onChange={e => edit(i, 'name', e.target.value)}/>
+        <input aria-label={`Member ${i + 1} name`} value={m.name} required maxLength={60} placeholder={i === 0 ? 'Your name (Booki)' : 'Member name'} onChange={e => edit(i, 'name', e.target.value)}/>
         <input aria-label={`Member ${i + 1} entries`} type="number" min="1" max="12" required value={m.entries} onChange={e => edit(i, 'entries', e.target.value)}/>
-        <input type="radio" name="bukki" aria-label={`Select member ${i + 1} as Bukki`} checked={bukki === i} onChange={() => { setBukki(i); setConfirmed(false); }}/>
+        <input type="radio" name="bukki" aria-label={`Select member ${i + 1} as Booki`} checked={bukki === i} onChange={() => { setBukki(i); setConfirmed(false); }}/>
         <button type="button" className="icon-button" aria-label={`Remove member ${i + 1}`} disabled={members.length <= 2} onClick={() => remove(i)}><X size={17}/></button>
       </div>)}
       <button type="button" className="text-button add-member" disabled={members.length >= 100} onClick={() => setMembers([...members, { name: '', entries: 1 }])}><Plus size={18}/> Add another member</button>
-      <label className="checkbox-label"><input type="checkbox" checked={first} onChange={e => { setFirst(e.target.checked); setConfirmed(false); }}/><span>Give the first committee to the Bukki<small>Uses one Bukki entry. Other shares join future draws.</small></span></label>
+      <label className="checkbox-label"><input type="checkbox" checked={first} onChange={e => { setFirst(e.target.checked); setConfirmed(false); }}/><span>Give the first committee to the Booki<small>Uses one Booki entry. Other shares join future draws.</small></span></label>
 
       <section className="import-section">
         <label className="checkbox-label"><input type="checkbox" checked={existing} onChange={e => { setExisting(e.target.checked); setConfirmed(false); }}/><span>This committee has already started<small>Bring completed months and their winners into your ledger.</small></span></label>
@@ -81,7 +81,7 @@ export default function CreateCommittee({ onClose, onCreate }) {
               const dateMonth = monthAt(start, i);
               return <fieldset className="past-winner" key={dateMonth}>
                 <legend>{month(dateMonth)}</legend>
-                <div className="select-field"><span>Who received this committee?</span><Select label={`Winner for ${month(dateMonth)}`} required value={row.memberIndex} disabled={i === 0 && first} onChange={value => editHistory(i, 'memberIndex', value)} options={[{value:'',label:'Choose a member',disabled:true},...members.map((m,index)=>({value:String(index),label:(m.name || `Member ${index+1}`)+(index === bukki ? ' (Bukki)' : ''),description:`${Math.max(0, Number(m.entries) - usedBefore(index))} shares available`,disabled:usedBefore(index)>=Number(m.entries)}))]}/></div>
+                <div className="select-field"><span>Who received this committee?</span><Select label={`Winner for ${month(dateMonth)}`} required value={row.memberIndex} disabled={i === 0 && first} onChange={value => editHistory(i, 'memberIndex', value)} options={[{value:'',label:'Choose a member',disabled:true},...members.map((m,index)=>({value:String(index),label:(m.name || `Member ${index+1}`)+(index === bukki ? ' (Booki)' : ''),description:`${Math.max(0, Number(m.entries) - usedBefore(index))} shares available`,disabled:usedBefore(index)>=Number(m.entries)}))]}/></div>
                 <label>Payout date (optional)<input type="date" aria-label={`Payout date for ${month(dateMonth)}`} min={dateMonth + '-01'} max={today} value={row.paidAt} onChange={e => editHistory(i, 'paidAt', e.target.value)}/></label>
               </fieldset>;
             })}
@@ -92,7 +92,7 @@ export default function CreateCommittee({ onClose, onCreate }) {
 
       <div className="form-summary"><span>Monthly pot <b>{money(total * Number(amount || 0))}</b></span><span>Session length <b>{total} months</b></span>{existing && <span>Already settled <b>{count} months</b></span>}</div>
       {error && <p className="error" role="alert">{error}</p>}
-      <p className="helper">You will manage this committee as its Bukki. Later entries extend the session and add catch-up contributions and extra payouts for settled months.</p>
+      <p className="helper">You will manage this committee as its Booki. Later entries extend the session and add catch-up contributions and extra payouts for settled months.</p>
       <button className="primary form-submit" disabled={busy}>{busy ? 'Saving committee…' : existing ? 'Bring my committee online' : 'Bismillah, start committee'}<ArrowRight size={18}/></button>
     </form>
   </dialog>;

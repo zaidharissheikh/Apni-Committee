@@ -32,7 +32,7 @@ export function createApp(store, { publicOrigin, secureCookies = false, trustPro
     const record = await store.committee(id, { lock: ownerOnly });
     const membership = record && await db.prepare('SELECT * FROM memberships WHERE committee_id=? AND user_id=?').get(id, user.id);
     if (!record || (record.owner_id !== user.id && !membership)) throw fail('Committee not found.', 404);
-    if (ownerOnly && record.owner_id !== user.id) throw fail('Only the Bukki can manage this committee.', 403);
+    if (ownerOnly && record.owner_id !== user.id) throw fail('Only the Booki can manage this committee.', 403);
     return record;
   }
   async function present(record, user) {
@@ -77,7 +77,7 @@ export function createApp(store, { publicOrigin, secureCookies = false, trustPro
     const allocation = await transaction(async () => {
       const { committee: c } = await access(req.params.id, req.user, true);
       const memberId = req.body.memberId || null;
-      if (memberId && (!c.members.some(m => m.id === memberId) || memberId === c.bukkiId || await db.prepare('SELECT 1 FROM memberships WHERE committee_id=? AND member_id=?').get(c.id, memberId))) throw fail('Choose an unlinked member other than the Bukki.');
+      if (memberId && (!c.members.some(m => m.id === memberId) || memberId === c.bukkiId || await db.prepare('SELECT 1 FROM memberships WHERE committee_id=? AND member_id=?').get(c.id, memberId))) throw fail('Choose an unlinked member other than the Booki.');
       const target = c.members.find(m => m.id === memberId);
       const entries = req.body.entries ?? (target?.entries || 1);
       if (!Number.isInteger(entries) || entries < 1 || entries > 12) throw fail('Choose between 1 and 12 entries for this invitation.');
@@ -103,23 +103,23 @@ export function createApp(store, { publicOrigin, secureCookies = false, trustPro
     if (!/^[\w-]{43}$/.test(req.params.token)) throw fail('This invite link is invalid or has expired.', 404);
     const record = await transaction(async () => {
       let invite = await db.prepare('SELECT * FROM invites WHERE token_hash=? AND expires_at>?').get(digest(req.params.token), Date.now());
-      if (!invite) throw fail('This invite link is invalid or has expired. Ask the Bukki for a new link.', 404);
+      if (!invite) throw fail('This invite link is invalid or has expired. Ask the Booki for a new link.', 404);
       const record = await store.committee(invite.committee_id, { lock: true });
       // Rotation, revocation, deletion and joining all use the committee lock.
       invite = await db.prepare('SELECT * FROM invites WHERE token_hash=? AND expires_at>?').get(digest(req.params.token), Date.now());
-      if (!record || !invite) throw fail('This invite link is invalid or has expired. Ask the Bukki for a new link.', 404);
+      if (!record || !invite) throw fail('This invite link is invalid or has expired. Ask the Booki for a new link.', 404);
       const c = record.committee;
       if (record.owner_id === req.user.id || await db.prepare('SELECT 1 FROM memberships WHERE committee_id=? AND user_id=?').get(c.id, req.user.id)) return record;
       const options = await db.prepare('SELECT entries,used_by FROM invite_options WHERE token_hash=?').get(digest(req.params.token));
-      if (options?.used_by) throw fail('This invitation has already been used. Ask the Bukki for your own link.', 409);
+      if (options?.used_by) throw fail('This invitation has already been used. Ask the Booki for your own link.', 409);
       const inviteEntries = Number(options?.entries ?? 1);
       let memberId = invite.member_id;
       if (memberId) {
-        if (await db.prepare('SELECT 1 FROM memberships WHERE committee_id=? AND member_id=?').get(c.id, memberId)) throw fail('This member invite has already been used. Ask the Bukki for another link.', 409);
+        if (await db.prepare('SELECT 1 FROM memberships WHERE committee_id=? AND member_id=?').get(c.id, memberId)) throw fail('This member invite has already been used. Ask the Booki for another link.', 409);
         const target = c.members.find(m => m.id === memberId);
         if (!target) throw fail('This member is no longer in the committee.', 404);
         if (!target.entries) assignShares(c, memberId, inviteEntries);
-        else if (options && target.entries !== inviteEntries) throw fail('This member’s entries changed. Ask the Bukki for a new link.', 409);
+        else if (options && target.entries !== inviteEntries) throw fail('This member’s entries changed. Ask the Booki for a new link.', 409);
       } else {
         const base = req.user.email.split('@')[0].slice(0, 45);
         let name = base, i = 2;
