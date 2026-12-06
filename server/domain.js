@@ -111,10 +111,26 @@ export function draw(c,roundId) {
  const r=c.rounds.find(x=>x.id===roundId);
  if(!r || r!==currentRound(c)) throw Error('Finish the current month before drawing the next.');
  if(r.winner) throw Error('This month already has a winner.');
+ if(r.draw) return r;
  const pool=eligible(c).map(e=>e.id);
- for(let i=pool.length-1;i>0;i--){const j=randomInt(i+1);[pool[i],pool[j]]=[pool[j],pool[i]];}
  if(!pool.length) throw Error('No entries remain.');
- r.winner=pool.at(-1);r.draw={type:'random',order:pool,at:new Date().toISOString()};return r;
+ r.draw={type:'random',pool,total:pool.length,order:[],at:new Date().toISOString()};
+ return r;
+}
+export function openChit(c,roundId,index) {
+ const r=c.rounds.find(x=>x.id===roundId);
+ const d=r?.draw;
+ if(!d?.total || !Number.isInteger(index) || index<0 || index>=d.total || index>d.order.length)
+   throw Error('Open the chits in order.');
+ if(index<d.order.length) return r;
+ const [entry]=d.pool.splice(randomInt(d.pool.length),1);
+ d.order.push(entry);
+ if(!d.pool.length) {
+   r.winner=entry;
+   d.revealedAt=new Date().toISOString();
+   delete d.pool;
+ }
+ return r;
 }
 export function payment(c,roundId,memberId,paid){
  const r=c.rounds.find(x=>x.id===roundId);

@@ -1,78 +1,66 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { api } from './api.js';
 import { ArrowRight, Check, PartyPopper, Shuffle, Ticket } from 'lucide-react';
 
 const money = n => 'Rs ' + new Intl.NumberFormat('en-PK').format(n);
 const month = value => new Date(value + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-const progressKey = (committeeId, roundId) => `apni-draw-v2:${committeeId}:${roundId}`;
-function savedCount(key, total) {
-  try {
-    const value = JSON.parse(localStorage.getItem(key));
-    return Number.isInteger(value?.opened) ? Math.max(0, Math.min(total, value.opened)) : 0;
-  } catch { return 0; }
-}
-
-export default function DrawRoom({ committee, round, busy, blocked, onDraw, onLedger }) {
-  const key = progressKey(committee.id, round.id);
+export default function DrawRoom({ committee, round, busy, blocked, onDraw, onOpen, onLedger }) {
   const random = round.draw?.type === 'random';
   const order = random ? round.draw.order : [];
   const fixedWinner = round.winner && !random;
-  const [opened, setOpened] = useState(() => savedCount(key, order.length));
-  const [phase, setPhase] = useState(() => {
-    if (fixedWinner || round.paidAt) return 'complete';
-    if (!random) return 'idle';
-    const count = savedCount(key, order.length);
-    return count === order.length ? 'complete' : count ? 'ready' : 'shuffling';
-  });
+  const opened = order.length;
+  const total = round.draw?.total ?? opened;
+  const [motion, setMotion] = useState(null);
+  const winnerVisible = Boolean(round.winner);
+  const phase = winnerVisible ? 'complete' : motion || (random ? opened ? 'revealed' : 'ready' : 'idle');
   const actionRef = useRef(null);
   const inFlight = useRef(false);
   const previousWinners = new Set(committee.rounds.filter(r => r.id !== round.id).map(r => r.winner));
   const pool = committee.entries.filter(e => !previousWinners.has(e.id));
   const pot = committee.entries.length * committee.amount;
   const entry = id => committee.entries.find(e => e.id === id);
-  const winnerVisible = phase === 'complete';
-  const remaining = random ? Math.max(0, order.length - opened) : pool.length;
+  const remaining = random ? Math.max(0, total - opened) : pool.length;
   const active = phase === 'revealed' || winnerVisible ? entry(order[opened - 1]) : null;
 
   useEffect(() => {
-    if (!random) return;
-    try { localStorage.setItem(key, JSON.stringify({ opened })); } catch { /* The saved server result still prevents a reroll. */ }
-  }, [key, opened, random]);
+    if (!round.draw?.revealedAt || round.draw.announcedAt || !winnerVisible) return;
+    let stopped = false, timer, frame;
+    async function announce() {
+      if (stopped || document.visibilityState !== 'visible') return;
+      try { await api(`committees/${committee.id}/announce-winner`, { roundId: round.id }); }
+      catch { if (!stopped) timer = setTimeout(announce, 5000); }
+    }
+    // Allow the winner banner to paint before making the result eligible for push.
+    function afterPaint() { frame = requestAnimationFrame(() => { frame = requestAnimationFrame(announce); }); }
+    afterPaint();
+    document.addEventListener('visibilitychange', afterPaint);
+    return () => { stopped = true; clearTimeout(timer); cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', afterPaint); };
+  }, [committee.id, round.id, round.draw?.revealedAt, round.draw?.announcedAt, winnerVisible]);
 
-  useEffect(() => {
-    if (phase !== 'shuffling' || !random) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = setTimeout(() => setPhase('ready'), reduced ? 0 : 2600);
-    return () => clearTimeout(timer);
-  }, [phase, random]);
-
-  useEffect(() => {
-    if (phase !== 'opening') return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = setTimeout(() => {
-      setOpened(n => n + 1);
-      setPhase(opened + 1 === order.length ? 'complete' : 'revealed');
-      inFlight.current = false;
-      requestAnimationFrame(() => actionRef.current?.focus({ preventScroll: true }));
-    }, reduced ? 0 : 850);
-    return () => clearTimeout(timer);
-  }, [phase, opened, order.length]);
-
+  function pause(ms) {
+    return new Promise(resolve => setTimeout(resolve, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+  }
   async function begin() {
     if (inFlight.current || busy || blocked) return;
     inFlight.current = true;
-    setPhase('shuffling');
-    const result = await onDraw();
-    inFlight.current = false;
-    if (!result) setPhase('idle');
+    setMotion('shuffling');
+    try { await Promise.all([onDraw(), pause(2600)]); }
+    finally { inFlight.current = false; setMotion(null); }
   }
-
-  function openNext() {
-    if (inFlight.current || !random || opened >= order.length) return;
+  async function openNext() {
+    if (inFlight.current || busy || !random || opened >= total) return;
     inFlight.current = true;
-    setPhase('opening');
+    setMotion('opening');
+    try {
+      await pause(850);
+      await onOpen(opened);
+    } finally {
+      inFlight.current = false;
+      setMotion(null);
+      requestAnimationFrame(() => actionRef.current?.focus({ preventScroll: true }));
+    }
   }
-
-  const eliminated = order.slice(0, Math.min(opened, order.length - 1));
+  const eliminated = winnerVisible ? order.slice(0, -1) : order;
   return <section className="draw-section ceremony">
     <div className="draw-heading">
       <span lang="ur" className="urdu">بسم اللہ، پرچی نکالیں</span>
@@ -99,7 +87,7 @@ export default function DrawRoom({ committee, round, busy, blocked, onDraw, onLe
 
     <div className="draw-controls">
       {winnerVisible ? <><button className="primary" ref={actionRef} onClick={onLedger}>View collections & payout <ArrowRight size={18}/></button><p>{round.paidAt ? 'Payout recorded.' : `Collect ${money(pot)} and record the transfer to complete this month.`}</p></> :
-        phase === 'idle' ? blocked ? <><button className="primary" onClick={onLedger}>Settle catch-up balances <ArrowRight size={18}/></button><p>Collect earlier contributions and pay the extra amounts to previous winners before drawing again.</p></> : <><button className="primary" disabled={busy} onClick={begin}><Shuffle size={20}/>{busy ? 'Preparing chits…' : 'Shuffle & draw'}</button><p>The result is saved securely before you open the first chit.</p></> :
+        phase === 'idle' ? blocked ? <><button className="primary" onClick={onLedger}>Settle catch-up balances <ArrowRight size={18}/></button><p>Collect earlier contributions and pay the extra amounts to previous winners before drawing again.</p></> : <><button className="primary" disabled={busy} onClick={begin}><Shuffle size={20}/>{busy ? 'Preparing chits…' : 'Shuffle & draw'}</button><p>Each tap draws one chit. The last chit wins.</p></> :
           phase === 'shuffling' || phase === 'opening' ? <p role="status">{phase === 'shuffling' ? 'Mixing the folded chits…' : 'Unfolding this chit…'}</p> :
             <><button className="primary" ref={actionRef} onClick={openNext}><Ticket size={20}/>{remaining === 1 ? 'Open the last chit' : opened ? 'Next elimination: open a chit' : 'Pick & open the first chit'}</button><p>{remaining === 1 ? 'The last name standing receives this month’s committee.' : 'Only this chit will open. The rest stay folded.'}</p></>}
     </div>

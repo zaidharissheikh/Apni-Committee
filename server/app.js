@@ -1,5 +1,6 @@
-﻿import express from 'express';
-import { createCommittee, draw, payment, payout, addMember, assignShares, sharesLocked, catchup, topup } from './domain.js';
+import { dispatchAlerts, checkReceipts } from './notifications.js';
+import express from 'express';
+import { createCommittee, draw, openChit, payment, payout, addMember, assignShares, sharesLocked, catchup, topup } from './domain.js';
 import { installAuth, digest, token, fail } from './auth.js';
 
 export function createApp(store, { publicOrigin, secureCookies = false, trustProxy = false } = {}) {
@@ -27,7 +28,22 @@ export function createApp(store, { publicOrigin, secureCookies = false, trustPro
       res.json({ ok: true });
     } catch { res.status(503).json({ ok: false, error: 'Database is not ready. Run npm run db:migrate.' }); }
   });
+  app.get('/api/jobs/notifications', async (req, res) => {
+    if (!process.env.CRON_SECRET || req.get('authorization') !== 'Bearer ' + process.env.CRON_SECRET)
+      return res.sendStatus(401);
+    await checkReceipts(db);
+    res.json({ accepted: await dispatchAlerts(store) });
+  });
   installAuth(app, store, { secureCookies });
+  app.post('/api/notifications/device', async (req, res) => {
+    const { token, userId } = req.body;
+    if (userId !== req.user.id || typeof token !== 'string' || !/^(Expo|Exponent)PushToken\[[a-zA-Z0-9_-]{1,180}\]$/.test(token))
+      throw fail('Invalid notification registration.');
+    await db.prepare(`INSERT INTO push_devices(token,session_hash,registered_at) VALUES(?,?,?)
+      ON CONFLICT(token) DO UPDATE SET session_hash=excluded.session_hash,registered_at=excluded.registered_at
+      WHERE push_devices.session_hash<>excluded.session_hash`).run(token, req.sessionHash, Date.now());
+    res.json({ok:true});
+  });
   async function access(id, user, ownerOnly = false) {
     const record = await store.committee(id, { lock: ownerOnly });
     const membership = record && await db.prepare('SELECT * FROM memberships WHERE committee_id=? AND user_id=?').get(id, user.id);
@@ -39,7 +55,12 @@ export function createApp(store, { publicOrigin, secureCookies = false, trustPro
     const admin = record.owner_id === user.id, c = record.committee;
     const memberships = await db.prepare('SELECT member_id,user_id FROM memberships WHERE committee_id=?').all(c.id);
     const linked = memberships.map(x => x.member_id);
-    return { ...c, role: admin ? 'bukki' : 'member', myMemberId: admin ? c.bukkiId : memberships.find(m => m.user_id === user.id)?.member_id, sharesLocked: sharesLocked(c), members: c.members.map(m => ({ ...m, linked: linked.includes(m.id) })) };
+    const rounds = c.rounds.map(round => {
+      if (!round.draw?.pool) return round;
+      const { pool, ...draw } = round.draw;
+      return { ...round, draw: admin ? draw : { ...draw, order: [] } };
+    });
+    return { ...c, rounds, role: admin ? 'bukki' : 'member', myMemberId: admin ? c.bukkiId : memberships.find(m => m.user_id === user.id)?.member_id, sharesLocked: sharesLocked(c), members: c.members.map(m => ({ ...m, linked: linked.includes(m.id) })) };
   }
   const owned = (c, user) => present({ committee: c, owner_id: user.id }, user);
   app.get('/api/committees', async (req, res) => {
@@ -139,6 +160,13 @@ export function createApp(store, { publicOrigin, secureCookies = false, trustPro
       const { roundId, memberId, paid, adjustmentId } = req.body;
       switch (req.params.action) {
         case 'draw': draw(c, roundId); break;
+        case 'open-chit': openChit(c, roundId, req.body.index); break;
+        case 'announce-winner': {
+          const round = c.rounds.find(r => r.id === roundId);
+          if (!round?.winner || !round.draw?.revealedAt) throw fail('Open the final chit first.');
+          round.draw.announcedAt ??= new Date().toISOString();
+          break;
+        }
         case 'payment': payment(c, roundId, memberId, paid); break;
         case 'payout': payout(c, roundId); break;
         case 'members': addMember(c, req.body); break;
@@ -149,6 +177,10 @@ export function createApp(store, { publicOrigin, secureCookies = false, trustPro
       }
       await store.save(c); return c;
     });
+    if (req.params.action === 'announce-winner') {
+      try { await dispatchAlerts(store, c.id); }
+      catch (error) { console.error('Winner notification deferred:', error.name); }
+    }
     res.json(await owned(c, req.user));
   });
   app.use('/api', (req, res) => res.status(404).json({ error: 'API route not found.' }));

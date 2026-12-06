@@ -1,6 +1,7 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, AppState, BackHandler, Linking, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { notificationRequest } from './src/notifications.js';
 import { WebView } from 'react-native-webview';
 
 function siteAddress() {
@@ -59,6 +60,7 @@ function Committee() {
       <Text selectable style={styles.message}>{site ? `Couldn’t load ${site}.\n${failure}` : 'Configure EXPO_PUBLIC_WEB_URL with your committee website address.'}</Text>
       {site && <Pressable accessibilityRole="button" onPress={retry} style={styles.button}><Text style={styles.buttonText}>Try again</Text></Pressable>}
     </View> : address ? <WebView key={attempt} ref={browser} source={{ uri: address }}
+      onMessage={event => notificationRequest(event, site, browser)}
       originWhitelist={['*']} setSupportMultipleWindows={false} allowFileAccess={false}
       onShouldStartLoadWithRequest={({ url }) => {
         try { return new URL(url).origin === site; } catch { return false; }

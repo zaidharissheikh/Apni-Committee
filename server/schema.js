@@ -2,6 +2,8 @@
 export const schema = `
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, passcode_hash TEXT NOT NULL, created_at BIGINT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS push_devices(token TEXT PRIMARY KEY, session_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE, registered_at BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS push_deliveries(token TEXT NOT NULL REFERENCES push_devices(token) ON DELETE CASCADE, event_key TEXT NOT NULL, lease_until BIGINT NOT NULL, created_at BIGINT NOT NULL, receipt TEXT, PRIMARY KEY(token,event_key));
 CREATE TABLE IF NOT EXISTS committees(id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users(id), data TEXT NOT NULL, created_at BIGINT NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS memberships(committee_id TEXT NOT NULL REFERENCES committees(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id), member_id TEXT NOT NULL, PRIMARY KEY(committee_id,user_id), UNIQUE(committee_id,member_id));
 CREATE TABLE IF NOT EXISTS invites(token_hash TEXT PRIMARY KEY, committee_id TEXT NOT NULL REFERENCES committees(id) ON DELETE CASCADE, member_id TEXT, expires_at BIGINT NOT NULL);

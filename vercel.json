@@ -6,6 +6,7 @@
   "functions": {
     "api/index.js": { "maxDuration": 60 }
   },
+  "crons": [{ "path": "/api/jobs/notifications", "schedule": "0 4 * * *" }],
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index" },
     { "source": "/((?!api(?:/|$)|assets(?:/|$)|_vercel(?:/|$)|favicon\\.ico$|folded-chit\\.png$|apple-touch-icon\\.png$).*)", "destination": "/index.html" }

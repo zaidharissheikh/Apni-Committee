@@ -15,6 +15,6 @@
     "android": {
       "package": "com.apnicommittee.app"
     },
-    "plugins": ["expo-secure-store"]
+    "plugins": ["expo-secure-store", "expo-notifications"]
   }
 }

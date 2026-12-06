@@ -56,6 +56,7 @@ export function installAuth(app, store, { secureCookies = false } = {}) {
   }
   app.use('/api', async (req, res, next) => {
     const raw = readCookie(req) || readBearer(req);
+    req.sessionHash = raw && digest(raw);
     req.user = raw ? await db.prepare('SELECT users.* FROM sessions JOIN users ON users.id=sessions.user_id WHERE token_hash=? AND expires_at>?').get(digest(raw), Date.now()) : null;
     next();
   });

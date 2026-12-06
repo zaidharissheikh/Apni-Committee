@@ -95,10 +95,13 @@ try {
   assert.equal(await page.$('.opened-chit'), null, 'Chits must not open automatically.');
   c = await state();
   const round = c.rounds[2], lookup = id => c.entries.find(e => e.id === id);
+  assert.equal(round.winner,null);
+  assert.deepEqual(round.draw.order,[]);
+  assert.equal(round.draw.pool,undefined);
   await click('Pick & open the first chit');
   await page.waitForSelector('.opened-chit');
-  assert.equal(await page.$eval('.opened-chit h3', e => e.textContent), lookup(round.draw.order[0]).name);
-  assert.equal(await page.$eval('.ceremony', (e, name) => e.textContent.includes(name), lookup(round.winner).name), false, 'Winning name must remain hidden.');
+  assert.equal(await page.$eval('.opened-chit h3', e => e.textContent), lookup((await state()).rounds[2].draw.order[0]).name);
+  assert.equal((await state()).rounds[2].winner,null);
   await new Promise(resolve => setTimeout(resolve, 1300));
   assert.equal(await page.$$eval('.opened-list li', es => es.length), 1, 'Elimination waits for the next click.');
   await page.reload({ waitUntil: 'networkidle0' });
@@ -107,9 +110,10 @@ try {
   assert.equal(await page.$('.winner-banner'), null);
   await click('Open the last chit');
   await page.waitForSelector('.winner-banner');
-  assert.equal(await page.$eval('.winner-banner strong', e => e.textContent), lookup(round.winner).name);
+  assert.equal(await page.$eval('.winner-banner strong', e => e.textContent), lookup((await state()).rounds[2].winner).name);
   assert.equal(drawRequests, 1, 'Refresh and manual reveals must never draw again.');
-  assert.equal((await state()).rounds[2].winner, round.winner);
+  const revealedWinner = (await state()).rounds[2].winner;
+  assert.ok(revealedWinner);
 
   // Reduced motion removes movement, never the user's control over each reveal.
   const response = await request(url + '/api/committees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Reduced motion QA', amount: 1000, start: '2020-01', bukkiIndex: 0, bukkiFirst: false, members: [{ name: 'One', entries: 1 }, { name: 'Two', entries: 1 }] }) });
@@ -156,7 +160,7 @@ try {
   assert.equal(await page.evaluate(id => Object.keys(localStorage).some(key => key.startsWith(`apni-draw-v2:${id}:`)), second.id), false);
   await page.reload({ waitUntil: 'networkidle0' });
   assert.equal((await (await request(url + '/api/committees')).json()).length, 1);
-  assert.equal((await state()).rounds[2].winner, round.winner, 'Other committee history must remain intact.');
+  assert.equal((await state()).rounds[2].winner, revealedWinner, 'Other committee history must remain intact.');
   await click('Delete committee');
   await page.waitForSelector('.delete-dialog[open]');
   await page.type('#delete-confirmation-name', c.name);

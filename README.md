@@ -19,8 +19,8 @@ The same committee is accessible on the web and from the [mobile app](mobile/REA
 
 - Each share creates one monthly contribution, one chit, and one eventual payout. Session duration equals total shares, including multiple shares owned by one member.
 - The organizer selects the Booki and optionally gives the first payout to one of the Booki's shares.
-- Draws use Node's cryptographic random generator and Fisher–Yates shuffle. The final entry wins. The full order is saved before animation and cannot be rerolled.
-- The draw room starts with folded, anonymous chits. Shuffle mixes them, then each press opens exactly one chit. Nothing advances automatically; the last chit has its own reveal. Reduced-motion settings remove movement while preserving manual pacing. Reveal progress is saved in this browser so refreshing resumes the same saved draw.
+- Each tap samples one remaining chit using Node’s cryptographic random generator. The last chit wins when the Booki opens it.
+- The draw room starts with folded, anonymous chits. Shuffle mixes them, then each press opens exactly one chit. Nothing advances automatically; the last chit has its own reveal. Reduced-motion settings remove movement while preserving manual pacing. Each opened chit is saved on the server so the Booki can resume the same draw after a refresh or on another device.
 - Winners keep contributing for the rest of the session. A winning share is removed from future pools; other shares belonging to that member remain eligible.
 - Collections can be marked and undone only in the current unsettled month. A payout requires a winner and all contributions. Confirmed months are locked.
 - CSV export includes every month's member obligations, collection status, winner, and payout status.

@@ -1,7 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCommittee,currentRound,draw,payment,payout,eligible,collected,addMember,assignShares,sharesLocked,catchup,topup} from '../server/domain.js';
+import {createCommittee,currentRound,draw as beginDraw,openChit,payment,payout,eligible,collected,addMember,assignShares,sharesLocked,catchup,topup} from '../server/domain.js';
 import {adjustmentTotals,paidOut,monthlyPot,memberPaid} from '../shared/ledger.js';
+function draw(c,id) {
+ const r=beginDraw(c,id);
+ while(!r.winner) openChit(c,id,r.draw.order.length);
+ return r;
+}
+test('shuffle and duplicate opens cannot publish a winner early',()=>{
+ const c=make({bukkiFirst:false}),r=beginDraw(c,c.rounds[0].id);
+ assert.deepEqual(r.draw.order,[]);
+ for(let i=0;i<r.draw.total;i++){
+   assert.equal(r.winner,null);
+   openChit(c,r.id,i);
+   openChit(c,r.id,i);
+   assert.equal(r.draw.order.length,i+1);
+ }
+ assert.equal(r.winner,r.draw.order.at(-1));
+});
 const make=(extra={})=>createCommittee({name:'Test family',amount:5000,start:'2026-12',bukkiIndex:0,bukkiFirst:true,members:[{name:'Booki',entries:2},{name:'Member B',entries:1},{name:'Member C',entries:1}],...extra});
 const historical=(history,extra={})=>make({start:'2020-11',history,...extra});
 test('history imports contiguous months across years and consumes distinct shares',()=>{
